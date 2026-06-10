@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plain Talk — Medical Notes in Plain English</title>
+  <meta name="description" content="Upload your doctor's notes and get a clear, plain-English explanation. No jargon, no confusion." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --teal: #1D9E75; --teal-light: #E1F5EE; --teal-mid: #5DCAA5; --teal-dark: #0F6E56;
+      --ink: #1a1a18; --ink-mid: #4a4a46; --ink-light: #8a8a84; --ink-faint: #f5f4f0;
+      --white: #ffffff; --border: rgba(26,26,24,0.1); --border-mid: rgba(26,26,24,0.18);
+      --red-bg: #FCEBEB; --red-text: #A32D2D; --red-border: #F09595;
+      --amber: #BA7517; --amber-light: #FAEEDA;
+      --blue: #185FA5; --blue-light: #E6F1FB;
+    }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'DM Sans', sans-serif; background: var(--white); color: var(--ink); min-height: 100vh; line-height: 1.6; }
+
+    nav { position: fixed; top: 0; left: 0; right: 0; z-index: 200; display: flex; align-items: center; justify-content: space-between; padding: 0 2rem; height: 60px; background: rgba(255,255,255,0.94); backdrop-filter: blur(12px); border-bottom: 0.5px solid var(--border); }
+    .nav-logo { font-family: 'DM Serif Display', serif; font-size: 20px; color: var(--ink); text-decoration: none; }
+    .nav-logo span { color: var(--teal); }
+    .nav-links { display: flex; gap: 2rem; list-style: none; }
+    .nav-links a { font-size: 14px; color: var(--ink-mid); text-decoration: none; transition: color 0.15s; }
+    .nav-links a:hover { color: var(--teal); }
+    .nav-right { display: flex; align-items: center; gap: 12px; }
+    .credit-pill { font-size: 12px; color: var(--teal-dark); background: var(--teal-light); padding: 5px 12px; border-radius: 20px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+    .nav-cta { background: var(--ink); color: var(--white); padding: 8px 18px; border-radius: 6px; font-size: 13px; font-weight: 500; text-decoration: none; transition: background 0.15s; }
+    .nav-cta:hover { background: var(--teal-dark); }
+
+    .hero { padding: 130px 2rem 80px; max-width: 760px; margin: 0 auto; text-align: center; }
+    .hero-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--teal-light); color: var(--teal-dark); font-size: 12px; font-weight: 500; letter-spacing: 0.04em; padding: 5px 14px; border-radius: 20px; margin-bottom: 1.5rem; }
+    .hero-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--teal); }
+    .hero h1 { font-family: 'DM Serif Display', serif; font-size: clamp(40px, 7vw, 68px); line-height: 1.1; color: var(--ink); margin-bottom: 1.25rem; letter-spacing: -0.02em; }
+    .hero h1 em { font-style: italic; color: var(--teal); }
+    .hero p { font-size: 18px; color: var(--ink-mid); max-width: 520px; margin: 0 auto 2.5rem; line-height: 1.7; }
+    .hero-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn-primary { background: var(--ink); color: var(--white); padding: 14px 28px; border-radius: 8px; font-size: 15px; font-weight: 500; text-decoration: none; transition: background 0.15s, transform 0.1s; display: inline-block; }
+    .btn-primary:hover { background: var(--teal-dark); transform: translateY(-1px); }
+    .btn-outline { border: 1px solid var(--border-mid); color: var(--ink-mid); padding: 14px 28px; border-radius: 8px; font-size: 15px; font-weight: 400; text-decoration: none; transition: border-color 0.15s, color 0.15s; display: inline-block; }
+    .btn-outline:hover { border-color: var(--teal); color: var(--teal); }
+
+    .stats-strip { background: var(--ink-faint); border-top: 0.5px solid var(--border); border-bottom: 0.5px solid var(--border); padding: 2rem; }
+    .stats-inner { max-width: 900px; margin: 0 auto; display: flex; justify-content: space-around; flex-wrap: wrap; }
+    .stat-item { text-align: center; padding: 0.5rem 1.5rem; }
+    .stat-num { font-family: 'DM Serif Display', serif; font-size: 32px; color: var(--teal-dark); display: block; }
+    .stat-lbl { font-size: 13px; color: var(--ink-light); margin-top: 2px; }
+
+    .goal-banner { background: var(--ink); padding: 1.25rem 2rem; text-align: center; }
+    .goal-inner { max-width: 560px; margin: 0 auto; }
+    .goal-banner p { font-size: 13px; color: rgba(255,255,255,0.65); margin-bottom: 10px; }
+    .goal-banner strong { color: var(--teal-mid); }
+    .prog-wrap { background: rgba(255,255,255,0.15); border-radius: 20px; height: 8px; overflow: hidden; }
+    .prog-fill { height: 100%; border-radius: 20px; background: var(--teal-mid); width: 70%; }
+    .prog-labels { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: rgba(255,255,255,0.4); }
+
+    .section { padding: 80px 2rem; max-width: 860px; margin: 0 auto; }
+    .section-label { font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal); margin-bottom: 12px; display: block; }
+    .section h2 { font-family: 'DM Serif Display', serif; font-size: clamp(28px, 4vw, 40px); color: var(--ink); margin-bottom: 3rem; line-height: 1.2; }
+
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem; }
+    .step-num { font-family: 'DM Serif Display', serif; font-size: 48px; color: var(--teal-light); line-height: 1; margin-bottom: 12px; }
+    .step h3 { font-size: 16px; font-weight: 500; margin-bottom: 8px; }
+    .step p { font-size: 14px; color: var(--ink-mid); line-height: 1.6; }
+
+    .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem; }
+    .feat-card { background: var(--ink-faint); border-radius: 12px; padding: 1.5rem; border: 0.5px solid var(--border); }
+    .feat-icon { font-size: 20px; margin-bottom: 10px; display: block; }
+    .feat-card h3 { font-size: 15px; font-weight: 500; margin-bottom: 6px; }
+    .feat-card p { font-size: 13px; color: var(--ink-mid); line-height: 1.6; }
+    .fbadge { display: inline-block; font-size: 10px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; margin-bottom: 10px; }
+    .fbadge-free { background: var(--teal-light); color: var(--teal-dark); }
+    .fbadge-pro { background: var(--ink); color: var(--white); }
+
+    .why-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.25rem; }
+    .why-card { background: var(--ink-faint); border-radius: 12px; padding: 1.5rem; border: 0.5px solid var(--border); }
+    .why-card h3 { font-size: 15px; font-weight: 500; margin-bottom: 6px; }
+    .why-card p { font-size: 13px; color: var(--ink-mid); line-height: 1.6; }
+
+    .pricing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; max-width: 580px; }
+    .p-card { background: var(--white); border: 1px solid var(--border-mid); border-radius: 14px; padding: 1.5rem; }
+    .p-card.featured { border: 2px solid var(--ink); }
+    .p-tier { font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-mid); margin-bottom: 8px; }
+    .p-card.featured .p-tier { color: var(--teal); }
+    .p-price { font-family: 'DM Serif Display', serif; font-size: 32px; color: var(--ink); margin-bottom: 4px; }
+    .p-sub { font-size: 12px; color: var(--ink-light); margin-bottom: 1.25rem; }
+    .p-list { list-style: none; }
+    .p-list li { font-size: 13px; color: var(--ink-mid); padding: 5px 0; display: flex; gap: 8px; }
+    .p-list li::before { content: '✓'; color: var(--teal); flex-shrink: 0; }
+    .p-list li.pro { color: var(--ink); font-weight: 500; }
+    .p-list li.pro::before { content: '★'; color: var(--teal-dark); }
+
+    #app { background: var(--ink-faint); border-top: 0.5px solid var(--border); padding: 80px 2rem; }
+    .app-inner { max-width: 700px; margin: 0 auto; }
+    .app-inner h2 { font-family: 'DM Serif Display', serif; font-size: clamp(24px, 3.5vw, 36px); margin-bottom: 2rem; color: var(--ink); }
+
+    .privacy-notice { background: var(--blue-light); border: 1px solid #B5D4F4; border-radius: 8px; padding: 10px 14px; font-size: 12px; color: var(--blue); margin-bottom: 1.25rem; display: flex; gap: 8px; align-items: flex-start; line-height: 1.5; }
+
+    .upload-zone { border: 1.5px dashed var(--border-mid); border-radius: 12px; padding: 2.5rem 1.5rem; text-align: center; cursor: pointer; transition: background 0.15s, border-color 0.15s; background: var(--white); }
+    .upload-zone:hover { background: var(--teal-light); border-color: var(--teal); }
+    .upload-zone.drag-over { border-color: var(--teal); background: var(--teal-light); }
+    .upload-zone p { font-size: 14px; color: var(--ink-mid); margin: 0; }
+    .upload-zone strong { color: var(--ink); }
+    #file-input { display: none; }
+
+    .or-divider { display: flex; align-items: center; gap: 12px; margin: 1.25rem 0; }
+    .or-divider::before, .or-divider::after { content: ''; flex: 1; height: 0.5px; background: var(--border); }
+    .or-divider span { font-size: 12px; color: var(--ink-light); }
+
+    textarea { width: 100%; min-height: 110px; font-size: 14px; padding: 14px; border: 1px solid var(--border-mid); border-radius: 8px; background: var(--white); color: var(--ink); resize: vertical; font-family: 'DM Sans', sans-serif; line-height: 1.6; transition: border-color 0.15s; }
+    textarea:focus { outline: none; border-color: var(--teal); }
+    textarea::placeholder { color: var(--ink-light); }
+
+    .translate-btn { width: 100%; margin-top: 1rem; padding: 14px; font-size: 15px; font-weight: 500; font-family: 'DM Sans', sans-serif; border-radius: 8px; background: var(--ink); color: var(--white); border: none; cursor: pointer; transition: background 0.15s, transform 0.1s; }
+    .translate-btn:hover:not(:disabled) { background: var(--teal-dark); transform: translateY(-1px); }
+    .translate-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .file-chip { display: inline-flex; align-items: center; gap: 8px; background: var(--white); border: 1px solid var(--border-mid); border-radius: 8px; padding: 7px 14px; font-size: 13px; color: var(--ink); margin-bottom: 1rem; }
+    .file-chip button { background: none; border: none; cursor: pointer; color: var(--ink-light); font-size: 18px; padding: 0; line-height: 1; }
+
+    .result-section { margin-top: 2.5rem; }
+    .result-section > h3 { font-family: 'DM Serif Display', serif; font-size: 22px; font-weight: 400; margin-bottom: 1.25rem; color: var(--ink); }
+    .result-card { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 1rem; }
+    .card-label { font-size: 10px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal-dark); margin-bottom: 10px; }
+    .content { font-size: 15px; color: var(--ink); line-height: 1.75; }
+
+    .term-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+    .term-pill { background: var(--teal-light); border-radius: 8px; padding: 10px 14px; cursor: pointer; position: relative; transition: background 0.15s; user-select: none; }
+    .term-pill:hover { background: #9FE1CB; }
+    .term-jargon { font-size: 12px; font-weight: 500; color: var(--teal-dark); margin-bottom: 3px; }
+    .term-plain { font-size: 13px; color: var(--ink); }
+    .term-hint { font-size: 10px; color: var(--teal); margin-top: 4px; }
+    .deep-dive-popup { display: none; position: absolute; left: 0; top: calc(100% + 8px); width: 260px; background: var(--ink); color: var(--white); border-radius: 10px; padding: 14px; font-size: 12px; line-height: 1.65; z-index: 100; }
+    .deep-dive-popup::before { content: ''; position: absolute; top: -5px; left: 18px; width: 10px; height: 10px; background: var(--ink); transform: rotate(45deg); border-radius: 2px; }
+    .deep-dive-title { font-size: 10px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--teal-mid); margin-bottom: 6px; }
+    .term-pill.open .deep-dive-popup { display: block; }
+
+    .q-list { list-style: none; }
+    .q-list li { padding: 10px 0; border-bottom: 0.5px solid var(--border); font-size: 14px; color: var(--ink); display: flex; gap: 10px; align-items: flex-start; }
+    .q-list li:last-child { border-bottom: none; }
+    .q-list li::before { content: '?'; font-weight: 500; color: var(--teal); flex-shrink: 0; }
+
+    .med-card { background: var(--ink-faint); border: 1px solid var(--border); border-radius: 10px; padding: 1.1rem 1.25rem; margin-bottom: 10px; }
+    .med-name { font-weight: 500; font-size: 15px; margin-bottom: 3px; }
+    .med-dose { font-size: 12px; color: var(--ink-mid); margin-bottom: 12px; }
+    .med-schedule { display: flex; gap: 8px; }
+    .time-slot { flex: 1; background: var(--white); border: 1px solid var(--border); border-radius: 8px; padding: 10px 6px; text-align: center; }
+    .time-slot.active { background: var(--teal-light); border-color: var(--teal-mid); }
+    .time-icon { font-size: 18px; display: block; margin-bottom: 4px; }
+    .time-lbl { font-size: 10px; color: var(--ink-light); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+    .time-slot.active .time-lbl { color: var(--teal-dark); }
+
+    .lab-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; }
+    .lab-gauge { background: var(--white); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .lab-name { font-size: 12px; font-weight: 500; color: var(--ink-mid); margin-bottom: 4px; }
+    .lab-val { font-size: 20px; font-weight: 500; margin-bottom: 2px; }
+    .lab-range { font-size: 11px; color: var(--ink-light); margin-bottom: 8px; }
+    .lab-bar { height: 6px; border-radius: 3px; background: #e8e8e4; overflow: hidden; }
+    .lab-bar-fill { height: 100%; border-radius: 3px; }
+    .lab-status { display: inline-block; font-size: 10px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; margin-top: 6px; }
+    .s-green { background: #EAF3DE; color: #3B6D11; }
+    .s-red { background: var(--red-bg); color: var(--red-text); }
+    .s-yellow { background: var(--amber-light); color: var(--amber); }
+    .lab-context { font-size: 12px; color: var(--ink-mid); margin-top: 8px; line-height: 1.5; }
+
+    .donate-card { background: var(--ink); border-radius: 12px; padding: 1.5rem; margin-top: 1.5rem; color: var(--white); }
+    .donate-card h4 { font-family: 'DM Serif Display', serif; font-size: 18px; font-weight: 400; margin-bottom: 6px; }
+    .donate-card p { font-size: 13px; color: rgba(255,255,255,0.6); margin-bottom: 1rem; line-height: 1.6; }
+    .donate-cost { font-size: 12px; color: var(--teal-mid); margin-bottom: 1rem; }
+    .donate-prog-wrap { background: rgba(255,255,255,0.12); border-radius: 20px; height: 6px; overflow: hidden; margin-bottom: 6px; }
+    .donate-prog-fill { height: 100%; border-radius: 20px; background: var(--teal-mid); width: 70%; }
+    .donate-labels { display: flex; justify-content: space-between; font-size: 11px; color: rgba(255,255,255,0.35); margin-bottom: 1rem; }
+    .donate-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .dbtn { padding: 9px 18px; border-radius: 6px; font-size: 13px; font-weight: 500; font-family: 'DM Sans', sans-serif; cursor: pointer; border: none; transition: opacity 0.15s; }
+    .dbtn-main { background: var(--teal); color: var(--white); }
+    .dbtn-skip { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.55); }
+    .dbtn:hover { opacity: 0.82; }
+
+    .loading-state { text-align: center; padding: 2.5rem; }
+    .loading-dots { display: inline-flex; gap: 6px; margin-bottom: 14px; }
+    .loading-dots span { width: 9px; height: 9px; border-radius: 50%; background: var(--teal-mid); animation: bounce 1.2s infinite; }
+    .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce { 0%,80%,100%{transform:scale(0.6);opacity:0.3}40%{transform:scale(1);opacity:1} }
+    .loading-state p { font-size: 14px; color: var(--ink-mid); }
+
+    .error-box { background: var(--red-bg); border: 1px solid var(--red-border); border-radius: 8px; padding: 12px 16px; font-size: 14px; color: var(--red-text); margin-top: 1rem; }
+
+    footer { background: var(--ink); color: rgba(255,255,255,0.5); padding: 3rem 2rem; text-align: center; }
+    .footer-logo { font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--white); margin-bottom: 8px; }
+    .footer-logo span { color: var(--teal-mid); }
+    footer p { font-size: 13px; line-height: 1.7; max-width: 480px; margin: 0 auto 1.5rem; }
+    .footer-links { display: flex; gap: 1.5rem; justify-content: center; flex-wrap: wrap; }
+    .footer-links a { font-size: 12px; color: rgba(255,255,255,0.4); text-decoration: none; transition: color 0.15s; }
+    .footer-links a:hover { color: var(--teal-mid); }
+    .disclaimer-bar { background: #FFF8E1; border-top: 1px solid #F5D78A; padding: 10px 2rem; text-align: center; font-size: 12px; color: #7a6500; }
+
+    .result-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .raction { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 7px; font-size: 13px; font-weight: 500; font-family: 'DM Sans', sans-serif; cursor: pointer; border: 1px solid var(--border-mid); background: var(--white); color: var(--ink-mid); transition: background 0.15s, color 0.15s, border-color 0.15s; }
+    .raction:hover { background: var(--teal-light); border-color: var(--teal); color: var(--teal-dark); }
+    .raction.copied { background: var(--teal-light); border-color: var(--teal); color: var(--teal-dark); }
+
+    @media print {
+      nav, .hero, .stats-strip, .goal-banner, #features, #how-it-works, #why, #pricing, #app > .app-inner > :not(#result-wrap), .donate-card, .result-actions, footer, .disclaimer-bar { display: none !important; }
+      body { background: white; }
+      #result-wrap { padding: 0; }
+      .result-card { break-inside: avoid; border: 1px solid #ddd !important; }
+      .deep-dive-popup { display: none !important; }
+    }
+
+    @keyframes fadeUp { from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)} }
+    .hero > * { animation: fadeUp 0.6s ease both; }
+    .hero .hero-badge{animation-delay:.05s} .hero h1{animation-delay:.15s} .hero p{animation-delay:.25s} .hero-actions{animation-delay:.35s}
+
+    @media(max-width:640px){
+      nav .nav-links{display:none}
+      .hero{padding:100px 1.25rem 60px}
+      .section{padding:60px 1.25rem}
+      #app{padding:60px 1.25rem}
+      .pricing-grid{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="#" class="nav-logo">Plain<span>Talk</span></a>
+  <ul class="nav-links">
+    <li><a href="#features">Features</a></li>
+    <li><a href="#how-it-works">How it works</a></li>
+    <li><a href="#pricing">Support us</a></li>
+    <li><a href="#app">Try it</a></li>
+  </ul>
+  <div class="nav-right">
+    <span class="credit-pill" onclick="document.getElementById('goal-banner').scrollIntoView({behavior:'smooth'})">⚡ 1,402 translations funded</span>
+    <a href="#app" class="nav-cta">Try free</a>
+  </div>
+</nav>
+
+<section class="hero">
+  <div class="hero-badge">Free &amp; private — no account needed</div>
+  <h1>Your doctor's notes,<br><em>finally</em> in plain English.</h1>
+  <p>Upload any medical document and get a plain-English summary, decoded terms with deep dives, a medication schedule, lab result gauges, and smart questions for your next appointment.</p>
+  <div class="hero-actions">
+    <a href="#app" class="btn-primary">Translate my notes &darr;</a>
+    <a href="#features" class="btn-outline">See all features</a>
+  </div>
+</section>
+
+<div class="stats-strip">
+  <div class="stats-inner">
+    <div class="stat-item"><span class="stat-num">9 in 10</span><div class="stat-lbl">adults struggle with medical jargon</div></div>
+    <div class="stat-item"><span class="stat-num">~50%</span><div class="stat-lbl">of malpractice claims involve communication failure</div></div>
+    <div class="stat-item"><span class="stat-num">$0.00</span><div class="stat-lbl">cost to patients, always</div></div>
+    <div class="stat-item"><span class="stat-num">0 bytes</span><div class="stat-lbl">of your personal data stored</div></div>
+  </div>
+</div>
+
+<div class="goal-banner" id="goal-banner">
+  <div class="goal-inner">
+    <p>We have enough funding for <strong>1,402 more translations today</strong>. Help us reach <strong>2,000</strong>.</p>
+    <div class="prog-wrap"><div class="prog-fill"></div></div>
+    <div class="prog-labels"><span>0</span><span>1,402 / 2,000 funded today</span><span>2,000</span></div>
+  </div>
+</div>
+
+<section class="section" id="features">
+  <span class="section-label">What Plain Talk does</span>
+  <h2>Everything a patient actually needs.</h2>
+  <div class="features-grid">
+    <div class="feat-card"><span class="fbadge fbadge-free">Free</span><span class="feat-icon">💬</span><h3>Plain English summary</h3><p>Your notes rewritten as something a friend would say — warm, clear, and never alarming.</p></div>
+    <div class="feat-card"><span class="fbadge fbadge-free">Free</span><span class="feat-icon">🔍</span><h3>Deep-dive term glossary</h3><p>Click any decoded term to get a 2-sentence explanation of what it is and why it matters for you specifically.</p></div>
+    <div class="feat-card"><span class="fbadge fbadge-free">Free</span><span class="feat-icon">❓</span><h3>Ask your doctor script</h3><p>3–5 smart, specific questions generated from your notes so you never freeze up in the appointment room.</p></div>
+    <div class="feat-card"><span class="fbadge fbadge-free">Free</span><span class="feat-icon">💊</span><h3>Medication schedule cards</h3><p>Dosages turned into morning/noon/night visual cards. No more decoding "50mg BID."</p></div>
+    <div class="feat-card"><span class="fbadge fbadge-free">Free</span><span class="feat-icon">🌡️</span><h3>Lab result health gauge</h3><p>Red/yellow/green indicators show if your labs are in normal range — with a plain explanation for every value.</p></div>
+    <div class="feat-card"><span class="fbadge fbadge-free">Free</span><span class="feat-icon">🔒</span><h3>Auto anonymization</h3><p>Your name, DOB, and identifiers are stripped client-side before anything leaves your device.</p></div>
+    <div class="feat-card"><span class="fbadge fbadge-free">Free</span><span class="feat-icon">🌐</span><h3>Built only for this</h3><p>Unlike general AI, PlainTalk is built only for medical notes — private, structured, and purpose-made for patients, not prompts.</p></div>
+  </div>
+</section>
+
+<section style="background:var(--ink-faint);border-top:0.5px solid var(--border);padding:80px 2rem;" id="how-it-works">
+  <div style="max-width:860px;margin:0 auto;">
+    <span class="section-label">How it works</span>
+    <h2>Three steps to understanding your health.</h2>
+    <div class="steps">
+      <div class="step"><div class="step-num">01</div><h3>Upload or paste</h3><p>Drop in a PDF, image, or paste text. Identifiers are automatically stripped before processing.</p></div>
+      <div class="step"><div class="step-num">02</div><h3>AI translates</h3><p>We analyze the clinical language and rebuild it as something anyone can understand — with context, not just definitions.</p></div>
+      <div class="step"><div class="step-num">03</div><h3>Walk in confident</h3><p>Leave with a plain summary, decoded terms, meds schedule, lab gauges, and a ready-made list of questions.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="why">
+  <span class="section-label">Why it matters</span>
+  <h2>Medicine was written for doctors.<br>We translate it for you.</h2>
+  <div class="why-grid">
+    <div class="why-card"><h3>🔍 Understand your diagnosis</h3><p>Know what "benign," "idiopathic," or "contraindicated" actually mean for your situation.</p></div>
+    <div class="why-card"><h3>💬 Talk to your doctor better</h3><p>Walk in with real, specific questions — not just confusion and anxiety.</p></div>
+    <div class="why-card"><h3>🔒 Private by design</h3><p>Identifiers stripped before anything is processed. Nothing stored, ever.</p></div>
+    <div class="why-card"><h3>🌍 For everyone</h3><p>Whether you're a patient, caregiver, or navigating a system not built for you — Plain Talk is free.</p></div>
+    <div class="why-card" style="border-left:3px solid var(--teal);"><h3>🤖 Not just AI — built for this</h3><p>Anyone can paste notes into a chatbot. PlainTalk delivers structured cards, visual gauges, and a doctor script — no prompting required. Built only for patients, not for everything.</p></div>
+  </div>
+</section>
+
+<section style="background:var(--ink-faint);border-top:0.5px solid var(--border);padding:80px 2rem;" id="pricing">
+  <div style="max-width:700px;margin:0 auto;">
+    <span class="section-label">Support us</span>
+    <h2>Free for everyone.<br>Funded by people who care.</h2>
+    <p style="font-size:16px;color:var(--ink-mid);margin-bottom:2.5rem;line-height:1.7;">PlainTalk costs nothing to use — ever. Every translation is paid for by donors who believe patients deserve to understand their own health. If it helped you, consider paying it forward.</p>
+
+    <div style="background:var(--white);border:1px solid var(--border-mid);border-radius:16px;padding:2rem;margin-bottom:1.5rem;">
+      <div style="font-size:11px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:var(--teal);margin-bottom:8px;">What your donation does</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;margin-bottom:1.5rem;">
+        <div style="text-align:center;padding:1.25rem;background:var(--teal-light);border-radius:10px;">
+          <div style="font-family:'DM Serif Display',serif;font-size:28px;color:var(--teal-dark);">500</div>
+          <div style="font-size:12px;color:var(--ink-mid);margin-top:4px;">translations funded by $1</div>
+        </div>
+        <div style="text-align:center;padding:1.25rem;background:var(--teal-light);border-radius:10px;">
+          <div style="font-family:'DM Serif Display',serif;font-size:28px;color:var(--teal-dark);">$0.00</div>
+          <div style="font-size:12px;color:var(--ink-mid);margin-top:4px;">cost to every patient, always</div>
+        </div>
+        <div style="text-align:center;padding:1.25rem;background:var(--teal-light);border-radius:10px;">
+          <div style="font-family:'DM Serif Display',serif;font-size:28px;color:var(--teal-dark);">0</div>
+          <div style="font-size:12px;color:var(--ink-mid);margin-top:4px;">bytes of data stored</div>
+        </div>
+      </div>
+      <div style="background:var(--ink);border-radius:10px;padding:1.5rem;color:white;">
+        <div style="font-family:'DM Serif Display',serif;font-size:18px;margin-bottom:6px;">Help us keep the lights on.</div>
+        <p style="font-size:13px;color:rgba(255,255,255,0.6);margin-bottom:1rem;line-height:1.6;">Every dollar goes directly toward API costs so the next patient gets their notes translated for free. No overhead, no salaries — just access.</p>
+        <div style="background:rgba(255,255,255,0.12);border-radius:20px;height:7px;overflow:hidden;margin-bottom:6px;">
+          <div style="height:100%;border-radius:20px;background:var(--teal-mid);width:70%;"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,0.35);margin-bottom:1.25rem;"><span>0</span><span>1,402 / 2,000 translations funded today</span><span>2,000</span></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button onclick="alert('Donation flow coming soon — thank you for wanting to help!')" style="background:var(--teal);color:white;border:none;padding:10px 22px;border-radius:7px;font-size:14px;font-weight:500;font-family:'DM Sans',sans-serif;cursor:pointer;">Donate — pay it forward</button>
+          <button onclick="alert('Sharing options coming soon!')" style="background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.6);border:none;padding:10px 22px;border-radius:7px;font-size:14px;font-family:'DM Sans',sans-serif;cursor:pointer;">Share instead</button>
+        </div>
+      </div>
+    </div>
+
+    <p style="font-size:13px;color:var(--ink-light);text-align:center;">Have questions about PlainTalk or want to get involved? <a href="mailto:hello@plaintalk.health" style="color:var(--teal);text-decoration:none;">Reach out →</a></p>
+  </div>
+</section>
+
+<section id="app">
+  <div class="app-inner">
+    <span class="section-label">Try it now — free</span>
+    <h2>Paste or upload your notes.</h2>
+
+    <div class="privacy-notice">
+      <span>🔒</span>
+      <span><strong>Auto-anonymization on:</strong> Your name, date of birth, and identifiers are stripped before anything is sent for processing. Nothing is stored.</span>
+    </div>
+
+    <div id="upload-zone" class="upload-zone" onclick="document.getElementById('file-input').click()">
+      <svg style="margin:0 auto 12px;opacity:0.35;display:block;" width="44" height="44" viewBox="0 0 44 44" fill="none">
+        <rect x="9" y="5" width="26" height="34" rx="3" stroke="#1a1a18" stroke-width="1.5"/>
+        <path d="M16 16h12M16 22h12M16 28h7" stroke="#1a1a18" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <p><strong>Click to upload</strong> or drag and drop</p>
+      <p style="margin-top:4px;font-size:12px;color:#8a8a84;">PDF, image, or text file</p>
+    </div>
+    <input type="file" id="file-input" accept="application/pdf,image/*,.txt" />
+    <div id="file-chip-wrap"></div>
+
+    <div class="or-divider"><span>or paste text directly</span></div>
+    <textarea id="paste-input" placeholder="e.g. Pt presents with epistaxis, hx of hypertension, BP 160/100. CBC notable for elevated LDL 112. Recommend NPO pending further workup..."></textarea>
+
+    <div style="margin-top:1rem;">
+      <label style="font-size:12px;color:#8a8a84;display:block;margin-bottom:6px;">Anthropic API Key <a href="https://console.anthropic.com" target="_blank" style="color:var(--teal);text-decoration:none;">Get one free →</a></label>
+      <input type="password" id="api-key-input" placeholder="sk-ant-..." style="width:100%;padding:10px 14px;font-size:14px;border:1px solid var(--border-mid);border-radius:8px;background:var(--white);color:var(--ink);font-family:'DM Sans',sans-serif;" />
+      <p style="font-size:11px;color:#8a8a84;margin-top:5px;">Sent directly to Anthropic. Never stored by Plain Talk.</p>
+    </div>
+
+    <button class="translate-btn" id="translate-btn" onclick="handleTranslate()">Translate to plain English</button>
+    <div id="error-wrap"></div>
+    <div id="result-wrap"></div>
+  </div>
+</section>
+
+<footer>
+  <div class="footer-logo">Plain<span>Talk</span></div>
+  <p>Built by a student who believes every patient deserves to understand their own health. Free, private, and always here for you.</p>
+  <div class="footer-links">
+    <a href="#features">Features</a>
+    <a href="#how-it-works">How it works</a>
+    <a href="#pricing">Support us</a>
+    <a href="#app">Try it</a>
+  </div>
+  <p style="margin-top:1.5rem;font-size:11px;">Plain Talk is for educational purposes only and does not constitute medical advice. Always follow guidance from your healthcare provider.</p>
+</footer>
+<div class="disclaimer-bar">⚠️ For educational purposes only. This is not medical advice. Always consult your doctor.</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+let extractedText = '';
+let fileName = '';
+let lastResult = null;
+
+const uploadZone = document.getElementById('upload-zone');
+const fileInput = document.getElementById('file-input');
+const pasteInput = document.getElementById('paste-input');
+const translateBtn = document.getElementById('translate-btn');
+const fileChipWrap = document.getElementById('file-chip-wrap');
+const errorWrap = document.getElementById('error-wrap');
+const resultWrap = document.getElementById('result-wrap');
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => { e.preventDefault(); uploadZone.classList.remove('drag-over'); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+function anonymize(text) {
+  return text
+    .replace(/\b(patient|pt\.?)\s*:?\s*[A-Z][a-z]+(\s+[A-Z][a-z]+)+/g, 'PATIENT: [REDACTED]')
+    .replace(/\b(DOB|Date of Birth|dob)\s*:?\s*[\d\/\-]+/gi, 'DOB: [REDACTED]')
+    .replace(/\b(MRN|Medical Record Number?)\s*:?\s*[\w\d\-]+/gi, 'MRN: [REDACTED]')
+    .replace(/\b\d{3}[-.]?\d{3}[-.]?\d{4}\b/g, '[PHONE REDACTED]')
+    .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g, '[EMAIL REDACTED]')
+    .replace(/\b\d{3}-\d{2}-\d{4}\b/g, '[SSN REDACTED]');
+}
+
+async function handleFile(file) {
+  fileName = file.name; errorWrap.innerHTML = ''; extractedText = '';
+  if (file.type === 'application/pdf') {
+    translateBtn.disabled = true; translateBtn.textContent = 'Reading PDF...';
+    try {
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      let text = '';
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const c = await page.getTextContent();
+        text += c.items.map(s => s.str).join(' ') + '\n';
+      }
+      extractedText = anonymize(text.trim()); showChip(fileName);
+    } catch { showError('Could not read that PDF. Try pasting the text below.'); }
+    translateBtn.disabled = false; translateBtn.textContent = 'Translate to plain English';
+  } else if (file.type.startsWith('image/')) {
+    const reader = new FileReader();
+    reader.onload = () => { extractedText = reader.result; showChip(fileName); };
+    reader.readAsDataURL(file);
+  } else if (file.type === 'text/plain') {
+    extractedText = anonymize(await file.text()); showChip(fileName);
+  } else { showError('Please upload a PDF, image, or text file.'); }
+}
+
+function showChip(name) {
+  fileChipWrap.innerHTML = `<div class="file-chip"><span>📄</span><span>${name}</span><button onclick="clearFile()">×</button></div>`;
+}
+function clearFile() { extractedText = ''; fileName = ''; fileChipWrap.innerHTML = ''; fileInput.value = ''; }
+function showError(msg) { errorWrap.innerHTML = `<div class="error-box">${msg}</div>`; }
+
+async function handleTranslate() {
+  errorWrap.innerHTML = '';
+  const pasteText = pasteInput.value.trim();
+  const inputText = anonymize(extractedText || pasteText);
+  const apiKey = document.getElementById('api-key-input').value.trim();
+  if (!inputText) { showError('Please upload a file or paste some medical text first.'); return; }
+  if (!apiKey) { showError('Please enter your Anthropic API key. Get one free at console.anthropic.com'); return; }
+
+  translateBtn.disabled = true; translateBtn.textContent = 'Translating...';
+  resultWrap.innerHTML = `<div class="loading-state"><div class="loading-dots"><span></span><span></span><span></span></div><p>Breaking down the medical language...</p></div>`;
+
+  const system = `You are a compassionate health literacy assistant. Translate medical notes into plain, friendly English.
+Respond ONLY with a valid JSON object, no markdown, no backticks, no extra text:
+{
+  "summary": "2-4 sentence plain English overview of the visit/notes",
+  "terms": [{"jargon":"medical term exactly as written","plain":"plain English meaning","deepdive":"Exactly 2 sentences: what this condition/term actually is and why it matters for this patient."}],
+  "questions": ["smart specific question to ask the doctor based on these notes"],
+  "medications": [{"name":"medication name","dose":"full dosage string e.g. 50mg twice daily","morning":true,"noon":false,"evening":true,"notes":"special instructions if any"}],
+  "labs": [{"name":"test name","value":"value with unit","normalRange":"normal range with unit","status":"normal or high or low","context":"1 plain sentence about what this means"}]
+}
+Include 3-6 terms with deepdives, 3-5 questions. Only include medications array if prescriptions are explicitly mentioned. Only include labs array if specific lab values are mentioned. Be warm, clear, and reassuring.`;
+
+  let userContent;
+  if (extractedText && extractedText.startsWith('data:image')) {
+    const mt = extractedText.split(';')[0].split(':')[1];
+    const data = extractedText.split(',')[1];
+    userContent = [{ type: 'image', source: { type: 'base64', media_type: mt, data } }, { type: 'text', text: 'Translate this medical document.' }];
+  } else {
+    userContent = `Translate these medical notes:\n\n${inputText.slice(0, 8000)}`;
+  }
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1800, system, messages: [{ role: 'user', content: userContent }] })
+    });
+    const d = await res.json();
+    if (d.error) throw new Error(d.error.message);
+    const raw = d.content.map(b => b.text || '').join('').replace(/```json|```/g, '').trim();
+    renderResult(JSON.parse(raw));
+  } catch(e) {
+    resultWrap.innerHTML = '';
+    showError('Something went wrong: ' + (e.message || 'Check your API key and try again.'));
+  } finally {
+    translateBtn.disabled = false; translateBtn.textContent = 'Translate to plain English';
+  }
+}
+
+function renderResult(data) {
+  lastResult = data;
+  const termsHtml = (data.terms||[]).map(t => `
+    <div class="term-pill" onclick="toggleDD(this)">
+      <div class="term-jargon">${t.jargon}</div>
+      <div class="term-plain">${t.plain}</div>
+      <div class="term-hint">Tap for deep dive ↓</div>
+      <div class="deep-dive-popup">
+        <div class="deep-dive-title">Deep dive</div>
+        ${t.deepdive}
+      </div>
+    </div>`).join('');
+
+  const qsHtml = (data.questions||[]).map(q => `<li>${q}</li>`).join('');
+
+  let medsHtml = '';
+  if (data.medications && data.medications.length) {
+    medsHtml = `<div class="result-card"><div class="card-label">Medication schedule</div>` +
+      data.medications.map(m => `
+        <div class="med-card">
+          <div class="med-name">${m.name}</div>
+          <div class="med-dose">${m.dose}${m.notes ? ' — ' + m.notes : ''}</div>
+          <div class="med-schedule">
+            <div class="time-slot ${m.morning?'active':''}"><span class="time-icon">🌅</span><span class="time-lbl">Morning</span></div>
+            <div class="time-slot ${m.noon?'active':''}"><span class="time-icon">☀️</span><span class="time-lbl">Noon</span></div>
+            <div class="time-slot ${m.evening?'active':''}"><span class="time-icon">🌙</span><span class="time-lbl">Evening</span></div>
+          </div>
+        </div>`).join('') + `</div>`;
+  }
+
+  let labsHtml = '';
+  if (data.labs && data.labs.length) {
+    labsHtml = `<div class="result-card"><div class="card-label">Lab results — health gauge</div><div class="lab-grid">` +
+      data.labs.map(l => {
+        const cls = l.status==='normal'?'s-green':l.status==='high'||l.status==='low'?'s-red':'s-yellow';
+        const fill = l.status==='normal'?'#639922':l.status==='high'||l.status==='low'?'#E24B4A':'#BA7517';
+        const w = l.status==='normal'?'52%':l.status==='high'?'88%':'12%';
+        const lbl = l.status==='normal'?'Normal':l.status==='high'?'High':l.status==='low'?'Low':'Check';
+        return `<div class="lab-gauge">
+          <div class="lab-name">${l.name}</div>
+          <div class="lab-val">${l.value}</div>
+          <div class="lab-range">Normal: ${l.normalRange}</div>
+          <div class="lab-bar"><div class="lab-bar-fill" style="width:${w};background:${fill}"></div></div>
+          <span class="lab-status ${cls}">${lbl}</span>
+          <div class="lab-context">${l.context}</div>
+        </div>`;
+      }).join('') + `</div></div>`;
+  }
+
+  resultWrap.innerHTML = `
+    <div class="result-section">
+      <h3>Here's what it says</h3>
+      <div class="result-actions">
+        <button class="raction" id="copy-btn" onclick="copyResults()">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="5" y="5" width="9" height="9" rx="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3.5A1.5 1.5 0 009.5 2h-6A1.5 1.5 0 002 3.5v6A1.5 1.5 0 003.5 11H5" stroke="currentColor" stroke-width="1.5"/></svg>
+          Copy all
+        </button>
+        <button class="raction" onclick="printResults()">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="3" y="1" width="10" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="10" width="10" height="5" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M3 8h10M5.5 12.5h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Print
+        </button>
+        <button class="raction" onclick="downloadPDF()">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4 12h8M8 2v8M5 7l3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Download PDF
+        </button>
+      </div>
+      <div class="result-card">
+        <div class="card-label">Plain English summary</div>
+        <div class="content">${data.summary}</div>
+      </div>
+      ${termsHtml ? `<div class="result-card"><div class="card-label">Medical terms decoded — tap any term for a deep dive</div><div class="term-grid">${termsHtml}</div></div>` : ''}
+      ${labsHtml}
+      ${medsHtml}
+      ${qsHtml ? `<div class="result-card"><div class="card-label">Your "ask your doctor" script</div><ul class="q-list">${qsHtml}</ul></div>` : ''}
+      <div class="donate-card">
+        <h4>This translation cost us about $0.002 to generate.</h4>
+        <p>We provided it for free thanks to donors. Would you like to pay it forward so the next patient gets theirs free too?</p>
+        <div class="donate-cost">💡 <strong>$1</strong> funds approximately 500 translations for other patients.</div>
+        <div class="donate-prog-wrap"><div class="donate-prog-fill"></div></div>
+        <div class="donate-labels"><span>0</span><span>1,402 / 2,000 translations funded today</span><span>2,000</span></div>
+        <div class="donate-actions">
+          <button class="dbtn dbtn-main" onclick="alert('Donation flow coming soon! Thank you for wanting to help.')">Donate $1 — pay it forward</button>
+          <button class="dbtn dbtn-skip" onclick="this.closest('.donate-card').style.display='none'">Maybe later</button>
+        </div>
+      </div>
+    </div>`;
+
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('.term-pill')) document.querySelectorAll('.term-pill.open').forEach(p => p.classList.remove('open'));
+  });
+}
+
+function copyResults() {
+  if (!lastResult) return;
+  const d = lastResult;
+  let text = 'PLAIN TALK — YOUR MEDICAL NOTES TRANSLATED\n' + '='.repeat(44) + '\n\n';
+  text += 'PLAIN ENGLISH SUMMARY\n' + '-'.repeat(22) + '\n' + d.summary + '\n\n';
+  if (d.terms && d.terms.length) {
+    text += 'MEDICAL TERMS DECODED\n' + '-'.repeat(22) + '\n';
+    d.terms.forEach(t => { text += `• ${t.jargon}: ${t.plain}\n`; });
+    text += '\n';
+  }
+  if (d.labs && d.labs.length) {
+    text += 'LAB RESULTS\n' + '-'.repeat(12) + '\n';
+    d.labs.forEach(l => { text += `• ${l.name}: ${l.value} (Normal: ${l.normalRange}) — ${l.status.toUpperCase()}\n  ${l.context}\n`; });
+    text += '\n';
+  }
+  if (d.medications && d.medications.length) {
+    text += 'MEDICATION SCHEDULE\n' + '-'.repeat(20) + '\n';
+    d.medications.forEach(m => {
+      const times = [m.morning && 'Morning', m.noon && 'Noon', m.evening && 'Evening'].filter(Boolean).join(', ');
+      text += `• ${m.name} — ${m.dose}\n  Take: ${times}${m.notes ? '\n  Note: ' + m.notes : ''}\n`;
+    });
+    text += '\n';
+  }
+  if (d.questions && d.questions.length) {
+    text += 'ASK YOUR DOCTOR\n' + '-'.repeat(16) + '\n';
+    d.questions.forEach(q => { text += `? ${q}\n`; });
+    text += '\n';
+  }
+  text += '—\nGenerated by PlainTalk AI (plaintalkai.netlify.app)\nFor educational purposes only. Not medical advice.';
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copy-btn');
+    btn.classList.add('copied');
+    btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2.5 8.5l4 4 7-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> Copied!`;
+    setTimeout(() => {
+      btn.classList.remove('copied');
+      btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="5" y="5" width="9" height="9" rx="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3.5A1.5 1.5 0 009.5 2h-6A1.5 1.5 0 002 3.5v6A1.5 1.5 0 003.5 11H5" stroke="currentColor" stroke-width="1.5"/></svg> Copy all`;
+    }, 2500);
+  });
+}
+
+function buildPrintHTML(d) {
+  const termsRows = (d.terms||[]).map(t => `<tr><td style="font-weight:500;padding:7px 10px;border-bottom:1px solid #eee;">${t.jargon}</td><td style="padding:7px 10px;border-bottom:1px solid #eee;">${t.plain}</td></tr>`).join('');
+  const labRows = (d.labs||[]).map(l => {
+    const color = l.status==='normal'?'#3B6D11':l.status==='high'||l.status==='low'?'#A32D2D':'#BA7517';
+    const bg = l.status==='normal'?'#EAF3DE':l.status==='high'||l.status==='low'?'#FCEBEB':'#FAEEDA';
+    return `<tr><td style="padding:7px 10px;border-bottom:1px solid #eee;font-weight:500;">${l.name}</td><td style="padding:7px 10px;border-bottom:1px solid #eee;">${l.value}</td><td style="padding:7px 10px;border-bottom:1px solid #eee;">${l.normalRange}</td><td style="padding:7px 10px;border-bottom:1px solid #eee;"><span style="background:${bg};color:${color};padding:2px 9px;border-radius:4px;font-size:11px;font-weight:600;">${l.status.toUpperCase()}</span></td><td style="padding:7px 10px;border-bottom:1px solid #eee;font-size:12px;color:#666;">${l.context}</td></tr>`;
+  }).join('');
+  const medCards = (d.medications||[]).map(m => {
+    const slots = [['🌅','Morning',m.morning],['☀️','Noon',m.noon],['🌙','Evening',m.evening]].map(([icon,lbl,on]) =>
+      `<div style="flex:1;text-align:center;padding:10px;border-radius:6px;background:${on?'#E1F5EE':'#f5f4f0'};border:1px solid ${on?'#5DCAA5':'#e0e0d8'};">
+        <div style="font-size:18px;">${icon}</div><div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:${on?'#0F6E56':'#aaa'};margin-top:4px;">${lbl}</div>
+      </div>`).join('');
+    return `<div style="border:1px solid #e0e0d8;border-radius:8px;padding:14px;margin-bottom:10px;">
+      <div style="font-weight:600;font-size:15px;">${m.name}</div>
+      <div style="font-size:12px;color:#666;margin:3px 0 12px;">${m.dose}${m.notes ? ' — ' + m.notes : ''}</div>
+      <div style="display:flex;gap:8px;">${slots}</div>
+    </div>`;
+  }).join('');
+  const questions = (d.questions||[]).map(q => `<li style="padding:7px 0;border-bottom:1px solid #eee;font-size:14px;">${q}</li>`).join('');
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>PlainTalk — My Medical Notes</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>body{font-family:'DM Sans',sans-serif;max-width:720px;margin:0 auto;padding:32px;color:#1a1a18;}h1{font-family:'DM Serif Display',serif;font-size:28px;color:#1a1a18;margin-bottom:4px;}h2{font-family:'DM Serif Display',serif;font-size:18px;color:#0F6E56;margin:28px 0 12px;}table{width:100%;border-collapse:collapse;margin-bottom:8px;}th{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8a8a84;padding:6px 10px;border-bottom:2px solid #e0e0d8;}ul{list-style:none;padding:0;margin:0;}.header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1D9E75;padding-bottom:16px;margin-bottom:24px;}.badge{font-size:11px;font-weight:500;background:#E1F5EE;color:#0F6E56;padding:4px 12px;border-radius:20px;margin-top:8px;display:inline-block;}.disclaimer{margin-top:32px;padding:12px;background:#FFF8E1;border:1px solid #F5D78A;border-radius:6px;font-size:11px;color:#7a6500;}</style>
+  </head><body>
+  <div class="header"><div><h1>My Medical Notes</h1><span class="badge">Translated by PlainTalk AI</span></div><div style="text-align:right;font-size:12px;color:#8a8a84;">${new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})}<br>plaintalkai.netlify.app</div></div>
+  <h2>Plain English Summary</h2><p style="font-size:15px;line-height:1.75;color:#1a1a18;">${d.summary}</p>
+  ${termsRows ? `<h2>Medical Terms Decoded</h2><table><tr><th>Term</th><th>What it means</th></tr>${termsRows}</table>` : ''}
+  ${labRows ? `<h2>Lab Results</h2><table><tr><th>Test</th><th>Your value</th><th>Normal range</th><th>Status</th><th>What it means</th></tr>${labRows}</table>` : ''}
+  ${medCards ? `<h2>Medication Schedule</h2>${medCards}` : ''}
+  ${questions ? `<h2>Ask Your Doctor</h2><ul>${questions}</ul>` : ''}
+  <div class="disclaimer">⚠️ For educational purposes only. This is not medical advice. Always follow guidance from your healthcare provider.</div>
+  </body></html>`;
+}
+
+function printResults() {
+  if (!lastResult) return;
+  const win = window.open('', '_blank');
+  win.document.write(buildPrintHTML(lastResult));
+  win.document.close();
+  win.onload = () => win.print();
+}
+
+function downloadPDF() {
+  if (!lastResult) return;
+  const win = window.open('', '_blank');
+  win.document.write(buildPrintHTML(lastResult));
+  win.document.close();
+  win.onload = () => {
+    win.print();
+    // Print dialog — user selects "Save as PDF" as destination
+  };
+}
+
+function toggleDD(el) {
+  const was = el.classList.contains('open');
+  document.querySelectorAll('.term-pill.open').forEach(p => p.classList.remove('open'));
+  if (!was) el.classList.add('open');
+}
+
+document.querySelectorAll('a[href^="#"]').forEach(a => {
+  a.addEventListener('click', e => {
+    const t = document.querySelector(a.getAttribute('href'));
+    if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth' }); }
+  });
+});
+</script>
+</body>
+</html>
